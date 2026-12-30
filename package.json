@@ -1,0 +1,34 @@
+{
+  "name": "gif-studio",
+  "version": "1.0.0",
+  "description": "Offline-first deterministic HTML5 Canvas to GIF & Animated WebP Studio with 24 visual styles, seamless loop math, interactive scrubber preview, and multi-worker 2-pass FFmpeg palette rendering.",
+  "main": "render-gif.js",
+  "bin": {
+    "gif-studio": "./render-gif.js"
+  },
+  "scripts": {
+    "preview": "python3 -m http.server 8000",
+    "render": "node render-gif.js",
+    "demo": "node render-gif.js jobs/demo-pulse/demo-pulse.html --workers=4",
+    "demo:sticker": "node render-gif.js jobs/demo-pulse/demo-pulse.html output/demo-pulse-sticker.webp --preset=sticker --format=webp --workers=4"
+  },
+  "keywords": [
+    "gif",
+    "gif-maker",
+    "animated-webp",
+    "canvas",
+    "ffmpeg",
+    "puppeteer",
+    "stickers",
+    "motion-graphics",
+    "offline-first"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}
+

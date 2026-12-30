@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Rendered exports & release archives (keep directory structure via .gitkeep)
+output/*.gif
+output/*.webp
+output/*.png
+output/*.mp4
+*.zip
+*.tar.gz
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+tmp/
+

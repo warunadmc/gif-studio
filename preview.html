@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIF Studio — Preview &amp; Scrubber</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b31;
+      --border: #253358;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #34e89e;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px;
+      gap: 14px;
+    }
+    header {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; }
+    .pill {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: "JetBrains Mono", monospace;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    input, select, button {
+      background: #0d1426;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input[type="number"] { width: 74px; }
+    input[type="text"] { width: 170px; }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    button.primary:hover { background: #0369a1; }
+    button.active {
+      background: rgba(52, 232, 158, 0.16);
+      border-color: var(--accent2);
+      color: var(--accent2);
+    }
+
+    /* Stage Wrapper */
+    .stage-wrap {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 440px;
+      background: #070b16;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      overflow: auto;
+    }
+    .frame-box {
+      position: relative;
+      display: inline-flex;
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+      background: #090d1a;
+    }
+    .frame-box.checker {
+      background-image:
+        linear-gradient(45deg, #27324a 25%, transparent 25%),
+        linear-gradient(-45deg, #27324a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #27324a 75%),
+        linear-gradient(-45deg, transparent 75%, #27324a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+      background-color: #192136;
+    }
+    iframe {
+      display: block;
+      border: none;
+      background: transparent;
+    }
+
+    /* Scrubber & Transport */
+    .panel {
+      width: 100%;
+      max-width: 1120px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="range"] {
+      flex: 1;
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #090f1f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+    .cmd-box code {
+      flex: 1;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12.5px;
+      color: #a7f3d0;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>GIF Studio</span>
+      <span class="pill" id="jobBadge">demo-pulse</span>
+      <span class="pill" id="dimBadge">600×600</span>
+    </div>
+    <div class="controls-row">
+      <label>Job
+        <input type="text" id="jobInput" placeholder="demo-pulse" />
+      </label>
+      <button id="loadBtn" class="primary">Load</button>
+      <select id="presetSel" title="Quick Dimension Presets">
+        <option value="auto">Auto (Scene Size)</option>
+        <option value="512x512">512×512 (Sticker)</option>
+        <option value="600x600">600×600 (Square)</option>
+        <option value="800x450">800×450 (Wide 16:9)</option>
+        <option value="540x960">540×960 (Portrait)</option>
+      </select>
+      <label>W <input type="number" id="wInput" min="64" max="1920" step="2" value="600" /></label>
+      <label>H <input type="number" id="hInput" min="64" max="1920" step="2" value="600" /></label>
+      <button id="applySizeBtn">Apply Size</button>
+      <button id="trBtn" title="Toggle transparent canvas &amp; checkerboard">Transparent: OFF</button>
+    </div>
+  </header>
+
+  <div class="stage-wrap">
+    <div class="frame-box" id="frameBox">
+      <iframe id="stage" allowtransparency="true"></iframe>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="scrubber-row">
+      <button id="playBtn" class="primary">⏸ Pause</button>
+      <button id="prevBtn" title="Step back 1 frame (Left Arrow)">◀ -1f</button>
+      <button id="nextBtn" title="Step forward 1 frame (Right Arrow)">+1f ▶</button>
+      <input type="range" id="scrubber" min="0" max="3" step="0.001" value="0" />
+      <span class="mono" id="timeReadout">0.00s / 3.00s • f0/60</span>
+    </div>
+
+    <div class="controls-row" style="justify-content: space-between;">
+      <div class="controls-row">
+        <label>FPS
+          <select id="fpsSel">
+            <option value="12">12</option>
+            <option value="15">15</option>
+            <option value="18">18</option>
+            <option value="20" selected>20</option>
+            <option value="24">24</option>
+            <option value="30">30</option>
+          </select>
+        </label>
+        <label>Start (s) <input type="number" id="startInput" min="0" step="0.1" value="0" /></label>
+        <label>End (s) <input type="number" id="endInput" min="0.1" step="0.1" value="3" /></label>
+        <label>Format
+          <select id="fmtSel">
+            <option value="gif">GIF (2-pass palette)</option>
+            <option value="webp">Animated WebP</option>
+          </select>
+        </label>
+        <label>Colors
+          <select id="colorsSel">
+            <option value="256" selected>256</option>
+            <option value="128">128 (smaller)</option>
+            <option value="64">64 (tiny)</option>
+          </select>
+        </label>
+        <label>Workers
+          <select id="workersSel">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+      </div>
+      <span style="font-size:12px;color:var(--muted);">Shortcuts: Space = Play/Pause • ← / → = Step Frame</span>
+    </div>
+
+    <div class="cmd-box">
+      <code id="renderCmd">node render-gif.js jobs/demo-pulse/demo-pulse.html</code>
+      <button id="copyBtn">Copy Render Command</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const initialJob = params.get("job") || "demo-pulse";
+      const explicitSrc = params.get("src") || "";
+
+      const stage = document.getElementById("stage");
+      const frameBox = document.getElementById("frameBox");
+      const jobBadge = document.getElementById("jobBadge");
+      const dimBadge = document.getElementById("dimBadge");
+      const jobInput = document.getElementById("jobInput");
+      const loadBtn = document.getElementById("loadBtn");
+      const presetSel = document.getElementById("presetSel");
+      const wInput = document.getElementById("wInput");
+      const hInput = document.getElementById("hInput");
+      const applySizeBtn = document.getElementById("applySizeBtn");
+      const trBtn = document.getElementById("trBtn");
+      const playBtn = document.getElementById("playBtn");
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const scrubber = document.getElementById("scrubber");
+      const timeReadout = document.getElementById("timeReadout");
+      const fpsSel = document.getElementById("fpsSel");
+      const startInput = document.getElementById("startInput");
+      const endInput = document.getElementById("endInput");
+      const fmtSel = document.getElementById("fmtSel");
+      const colorsSel = document.getElementById("colorsSel");
+      const workersSel = document.getElementById("workersSel");
+      const renderCmd = document.getElementById("renderCmd");
+      const copyBtn = document.getElementById("copyBtn");
+
+      let currentJob = initialJob;
+      let currentSrc = explicitSrc;
+      let sceneDur = 3.0;
+      let playing = true;
+      let transparent = params.get("transparent") === "1";
+      let customSize = false;
+      let curT = 0;
+      let lastTs = performance.now();
+
+      jobInput.value = currentSrc || currentJob;
+
+      function resolveScenePath() {
+        if (currentSrc) return currentSrc;
+        return `jobs/${currentJob}/${currentJob}.html`;
+      }
+
+      function resolveCliHtmlPath() {
+        if (currentSrc) return currentSrc;
+        return `jobs/${currentJob}/${currentJob}.html`;
+      }
+
+      function updateRenderCmd() {
+        const htmlCli = resolveCliHtmlPath();
+        const fps = Number(fpsSel.value) || 20;
+        const w = Number(wInput.value) || 600;
+        const h = Number(hInput.value) || 600;
+        const s = Number(startInput.value) || 0;
+        const e = Number(endInput.value) || sceneDur;
+        const fmt = fmtSel.value;
+        const cols = Number(colorsSel.value) || 256;
+        const wks = Number(workersSel.value) || 1;
+
+        const parts = ["node render-gif.js", htmlCli];
+        parts.push(`--size=${w}x${h}`);
+        parts.push(`--fps=${fps}`);
+        if (s > 0.001) parts.push(`--start=${s.toFixed(2)}`);
+        if (Math.abs(e - sceneDur) > 0.05) parts.push(`--end=${e.toFixed(2)}`);
+        if (transparent) parts.push("--transparent");
+        if (fmt === "webp") parts.push("--format=webp");
+        else if (cols !== 256) parts.push(`--colors=${cols}`);
+        if (wks > 1) parts.push(`--workers=${wks}`);
+
+        renderCmd.textContent = parts.join(" ");
+      }
+
+      function applyIframeBoxSize(w, h) {
+        const maxDisplayW = 780;
+        const maxDisplayH = 520;
+        const scale = Math.min(1, maxDisplayW / w, maxDisplayH / h);
+        stage.style.width = `${Math.round(w * scale)}px`;
+        stage.style.height = `${Math.round(h * scale)}px`;
+        dimBadge.textContent = `${w}×${h}`;
+      }
+
+      function loadScene() {
+        const base = resolveScenePath();
+        const q = new URLSearchParams();
+        if (customSize) {
+          q.set("w", String(Number(wInput.value) || 600));
+          q.set("h", String(Number(hInput.value) || 600));
+        }
+        if (transparent) q.set("transparent", "1");
+        frameBox.classList.toggle("checker", transparent);
+        trBtn.classList.toggle("active", transparent);
+        trBtn.textContent = `Transparent: ${transparent ? "ON" : "OFF"}`;
+        jobBadge.textContent = currentSrc ? currentSrc.split("/").pop() : currentJob;
+
+        stage.src = `${base}${q.toString() ? "?" + q.toString() : ""}`;
+      }
+
+      stage.addEventListener("load", () => {
+        try {
+          const win = stage.contentWindow;
+          const gc = win.GIF_CONFIG || {};
+          const canvas = win.document.querySelector("canvas");
+          sceneDur = Number(win.DURATION) || Number(gc.duration) || 3.0;
+          const w = (canvas && canvas.width) || gc.width || 600;
+          const h = (canvas && canvas.height) || gc.height || 600;
+
+          if (!customSize) {
+            wInput.value = w;
+            hInput.value = h;
+          }
+          if (gc.fps && !params.get("fps")) fpsSel.value = String(gc.fps);
+          if (gc.transparent && !params.has("transparent")) {
+            transparent = true;
+            frameBox.classList.add("checker");
+            trBtn.classList.add("active");
+            trBtn.textContent = "Transparent: ON";
+          }
+
+          startInput.value = "0";
+          endInput.value = sceneDur.toFixed(2);
+          scrubber.min = "0";
+          scrubber.max = String(sceneDur);
+          curT = 0;
+          applyIframeBoxSize(w, h);
+          seekTo(0);
+          updateRenderCmd();
+        } catch (err) {
+          console.error("Preview load error:", err);
+        }
+      });
+
+      function seekTo(t) {
+        const s = Math.max(0, Number(startInput.value) || 0);
+        const e = Math.max(s + 0.1, Number(endInput.value) || sceneDur);
+        const dur = e - s;
+        curT = s + ((((t - s) % dur) + dur) % dur);
+        scrubber.value = String(curT);
+
+        const fps = Number(fpsSel.value) || 20;
+        const frameIdx = Math.floor((curT - s) * fps);
+        const totalF = Math.max(1, Math.round(dur * fps));
+        timeReadout.textContent = `${curT.toFixed(2)}s / ${e.toFixed(2)}s • f${frameIdx}/${totalF}`;
+
+        try {
+          if (stage.contentWindow && typeof stage.contentWindow.seek === "function") {
+            stage.contentWindow.seek(curT);
+          }
+        } catch (_) {}
+      }
+
+      function tick(now) {
+        const dt = Math.min(0.1, (now - lastTs) / 1000);
+        lastTs = now;
+        if (playing) {
+          seekTo(curT + dt);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      playBtn.addEventListener("click", () => {
+        playing = !playing;
+        playBtn.textContent = playing ? "⏸ Pause" : "▶ Play";
+      });
+      prevBtn.addEventListener("click", () => {
+        playing = false;
+        playBtn.textContent = "▶ Play";
+        seekTo(curT - 1 / (Number(fpsSel.value) || 20));
+      });
+      nextBtn.addEventListener("click", () => {
+        playing = false;
+        playBtn.textContent = "▶ Play";
+        seekTo(curT + 1 / (Number(fpsSel.value) || 20));
+      });
+      scrubber.addEventListener("input", () => {
+        playing = false;
+        playBtn.textContent = "▶ Play";
+        seekTo(Number(scrubber.value));
+      });
+
+      presetSel.addEventListener("change", () => {
+        if (presetSel.value === "auto") {
+          customSize = false;
+          loadScene();
+          return;
+        }
+        const [pw, ph] = presetSel.value.split("x").map(Number);
+        wInput.value = pw;
+        hInput.value = ph;
+        customSize = true;
+        if (presetSel.value === "512x512") transparent = true;
+        loadScene();
+      });
+
+      applySizeBtn.addEventListener("click", () => {
+        customSize = true;
+        presetSel.value = "auto";
+        loadScene();
+      });
+
+      trBtn.addEventListener("click", () => {
+        transparent = !transparent;
+        loadScene();
+      });
+
+      loadBtn.addEventListener("click", () => {
+        const val = jobInput.value.trim();
+        if (!val) return;
+        customSize = false;
+        if (val.endsWith(".html") || val.includes("/")) {
+          currentSrc = val;
+        } else {
+          currentSrc = "";
+          currentJob = val;
+        }
+        loadScene();
+      });
+
+      [fpsSel, startInput, endInput, fmtSel, colorsSel, workersSel].forEach((el) => {
+        el.addEventListener("change", () => {
+          scrubber.min = String(Number(startInput.value) || 0);
+          scrubber.max = String(Number(endInput.value) || sceneDur);
+          updateRenderCmd();
+        });
+      });
+
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(renderCmd.textContent);
+          copyBtn.textContent = "Copied ✓";
+          setTimeout(() => (copyBtn.textContent = "Copy Render Command"), 1400);
+        } catch (_) {}
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          playBtn.click();
+        } else if (e.code === "ArrowLeft") {
+          e.preventDefault();
+          prevBtn.click();
+        } else if (e.code === "ArrowRight") {
+          e.preventDefault();
+          nextBtn.click();
+        }
+      });
+
+      loadScene();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
+
